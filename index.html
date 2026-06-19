@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>휴식 타이머</title>
+<style>
+  :root{
+    --bg: #15191c;
+    --bg-soft: #1d2227;
+    --ink: #f4f1ea;
+    --ink-dim: #8b9298;
+    --accent: #e8a33d;
+    --accent-dim: #8a5f24;
+    --danger: #d6603f;
+    --line: #2b3035;
+  }
+  *{ box-sizing: border-box; margin:0; padding:0; }
+  html, body{
+    height:100%;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: -apple-system, "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    overflow:hidden;
+  }
+  body{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    height:100vh;
+    width:100vw;
+    position:relative;
+  }
+
+  /* 상단 라벨 */
+  .eyebrow{
+    position:absolute;
+    top: 6vh;
+    letter-spacing: 0.35em;
+    font-size: clamp(14px, 1.6vw, 22px);
+    color: var(--ink-dim);
+    text-transform:uppercase;
+    font-weight:600;
+  }
+
+  /* 시간 길이 선택 */
+  .duration-row{
+    position:absolute;
+    top: 13vh;
+    display:flex;
+    gap: 14px;
+  }
+  .duration-btn{
+    background: transparent;
+    border: 1.5px solid var(--line);
+    color: var(--ink-dim);
+    font-size: clamp(14px, 1.4vw, 20px);
+    font-weight:600;
+    padding: 10px 22px;
+    border-radius: 999px;
+    cursor:pointer;
+    transition: all .15s ease;
+    font-family:inherit;
+  }
+  .duration-btn:hover{ border-color: var(--accent-dim); color: var(--ink); }
+  .duration-btn.active{
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #1a1407;
+  }
+  .duration-btn:disabled{
+    opacity:.4;
+    cursor:not-allowed;
+  }
+
+  /* 직접입력 */
+  .custom-wrap{
+    position:relative;
+    display:flex;
+    align-items:center;
+  }
+  .custom-input-box{
+    display:none;
+    align-items:center;
+    gap: 8px;
+    margin-left: 10px;
+  }
+  .custom-input-box.show{ display:flex; }
+  .custom-input-box input{
+    width: 4.2em;
+    font-family:inherit;
+    font-size: clamp(14px, 1.4vw, 20px);
+    font-weight:700;
+    text-align:center;
+    background: var(--bg-soft);
+    border: 1.5px solid var(--accent-dim);
+    color: var(--ink);
+    border-radius: 999px;
+    padding: 9px 6px;
+    outline:none;
+  }
+  .custom-input-box input:focus{ border-color: var(--accent); }
+  .custom-input-box span{
+    font-size: clamp(13px, 1.2vw, 18px);
+    color: var(--ink-dim);
+  }
+  .custom-apply-btn{
+    font-family:inherit;
+    font-size: clamp(13px, 1.2vw, 18px);
+    font-weight:700;
+    background: var(--accent);
+    color: #1a1407;
+    border:none;
+    border-radius: 999px;
+    padding: 9px 18px;
+    cursor:pointer;
+  }
+  .custom-apply-btn:hover{ opacity:.9; }
+
+  /* 메인 시계 */
+  .clock-wrap{
+    position:relative;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+  }
+  svg.ring{
+    width: min(46vw, 56vh);
+    height: min(46vw, 56vh);
+    transform: rotate(-90deg);
+  }
+  svg.ring circle{
+    fill:none;
+    stroke-width: 3;
+  }
+  .ring-track{ stroke: var(--bg-soft); }
+  .ring-progress{
+    stroke: var(--accent);
+    stroke-linecap: round;
+    transition: stroke-dashoffset 1s linear, stroke .3s ease;
+  }
+  .ring-progress.warn{ stroke: var(--danger); }
+
+  .time-display{
+    position:absolute;
+    font-variant-numeric: tabular-nums;
+    font-size: clamp(64px, 11vw, 150px);
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    color: var(--ink);
+    line-height:1;
+  }
+  .time-display.warn{ color: var(--danger); }
+  .time-display.ringing{
+    animation: pulse 1s ease-in-out infinite;
+  }
+  @keyframes pulse{
+    0%, 100%{ transform: scale(1); }
+    50%{ transform: scale(1.05); }
+  }
+
+  .status-label{
+    position:absolute;
+    bottom: 16vh;
+    font-size: clamp(16px, 1.8vw, 26px);
+    color: var(--ink-dim);
+    font-weight:500;
+    letter-spacing:0.05em;
+  }
+
+  /* 컨트롤 버튼 */
+  .controls{
+    position:absolute;
+    bottom: 6vh;
+    display:flex;
+    gap: 20px;
+  }
+  .ctrl-btn{
+    font-family:inherit;
+    font-size: clamp(16px, 1.8vw, 24px);
+    font-weight:700;
+    padding: 16px 44px;
+    border-radius: 14px;
+    border: none;
+    cursor:pointer;
+    transition: transform .12s ease, opacity .15s ease;
+    letter-spacing:0.02em;
+  }
+  .ctrl-btn:active{ transform: scale(0.96); }
+  .btn-start{
+    background: var(--accent);
+    color: #1a1407;
+  }
+  .btn-pause{
+    background: var(--bg-soft);
+    color: var(--ink);
+    border: 1.5px solid var(--line);
+  }
+  .btn-reset{
+    background: transparent;
+    color: var(--ink-dim);
+    border: 1.5px solid var(--line);
+  }
+  .btn-stop-alarm{
+    background: var(--danger);
+    color: #fff;
+    display:none;
+  }
+  .btn-stop-alarm.show{ display:inline-block; }
+  .ctrl-btn.hide{ display:none; }
+
+  /* 종료 오버레이 */
+  .end-overlay{
+    position:absolute;
+    inset:0;
+    background: rgba(214, 96, 63, 0.12);
+    display:none;
+    align-items:center;
+    justify-content:center;
+    pointer-events:none;
+  }
+  .end-overlay.show{ display:flex; animation: flash 1s ease-in-out infinite; }
+  @keyframes flash{
+    0%, 100%{ background: rgba(214, 96, 63, 0.05); }
+    50%{ background: rgba(214, 96, 63, 0.22); }
+  }
+</style>
+</head>
+<body>
+
+  <div class="end-overlay" id="endOverlay"></div>
+
+  <div class="eyebrow">REST TIME</div>
+
+  <div class="duration-row" id="durationRow">
+    <button class="duration-btn" data-min="10">10분</button>
+    <button class="duration-btn" data-min="15">15분</button>
+    <button class="duration-btn" data-min="20">20분</button>
+    <div class="custom-wrap">
+      <button class="duration-btn" id="customToggleBtn">직접입력</button>
+      <div class="custom-input-box" id="customInputBox">
+        <input type="number" id="customMinInput" min="1" max="180" placeholder="분" inputmode="numeric">
+        <span>분</span>
+        <button class="custom-apply-btn" id="customApplyBtn">적용</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="clock-wrap">
+    <svg class="ring" viewBox="0 0 200 200">
+      <circle class="ring-track" cx="100" cy="100" r="90"></circle>
+      <circle class="ring-progress" id="ringProgress" cx="100" cy="100" r="90"
+              stroke-dasharray="565.48" stroke-dashoffset="0"></circle>
+    </svg>
+    <div class="time-display" id="timeDisplay">10:00</div>
+  </div>
+
+  <div class="status-label" id="statusLabel">시작 버튼을 눌러주세요</div>
+
+  <div class="controls">
+    <button class="ctrl-btn btn-start" id="startBtn">시작</button>
+    <button class="ctrl-btn btn-pause hide" id="pauseBtn">일시정지</button>
+    <button class="ctrl-btn btn-reset" id="resetBtn">초기화</button>
+    <button class="ctrl-btn btn-stop-alarm" id="stopAlarmBtn">알람 끄기</button>
+  </div>
+
+<script>
+  const durationRow = document.getElementById('durationRow');
+  const customToggleBtn = document.getElementById('customToggleBtn');
+  const customInputBox = document.getElementById('customInputBox');
+  const customMinInput = document.getElementById('customMinInput');
+  const customApplyBtn = document.getElementById('customApplyBtn');
+  const ringProgress = document.getElementById('ringProgress');
+  const timeDisplay = document.getElementById('timeDisplay');
+  const statusLabel = document.getElementById('statusLabel');
+  const startBtn = document.getElementById('startBtn');
+  const pauseBtn = document.getElementById('pauseBtn');
+  const resetBtn = document.getElementById('resetBtn');
+  const stopAlarmBtn = document.getElementById('stopAlarmBtn');
+  const endOverlay = document.getElementById('endOverlay');
+
+  const CIRC = 2 * Math.PI * 90; // 565.48
+  ringProgress.style.strokeDasharray = CIRC;
+
+  let totalSeconds = 10 * 60;
+  let remaining = totalSeconds;
+  let timerId = null;
+  let isRunning = false;
+  let isPaused = false;
+  let isRinging = false;
+
+  // ---- 알람음: Web Audio API로 생성 (외부 파일 불필요) ----
+  let audioCtx = null;
+  let alarmIntervalId = null;
+
+  function playBeepPattern(){
+    if(!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const now = audioCtx.currentTime;
+    const freqs = [880, 988, 880];
+    freqs.forEach((f, i) => {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = f;
+      const start = now + i * 0.28;
+      gain.gain.setValueAtTime(0, start);
+      gain.gain.linearRampToValueAtTime(0.35, start + 0.02);
+      gain.gain.linearRampToValueAtTime(0, start + 0.24);
+      osc.connect(gain).connect(audioCtx.destination);
+      osc.start(start);
+      osc.stop(start + 0.26);
+    });
+  }
+
+  function startAlarm(){
+    isRinging = true;
+    playBeepPattern();
+    alarmIntervalId = setInterval(playBeepPattern, 1000);
+    stopAlarmBtn.classList.add('show');
+    startBtn.classList.add('hide');
+    pauseBtn.classList.add('hide');
+    endOverlay.classList.add('show');
+    timeDisplay.classList.add('ringing');
+    statusLabel.textContent = '휴식 시간 종료! 알람을 꺼주세요';
+  }
+
+  function stopAlarm(){
+    isRinging = false;
+    clearInterval(alarmIntervalId);
+    stopAlarmBtn.classList.remove('show');
+    endOverlay.classList.remove('show');
+    timeDisplay.classList.remove('ringing');
+    resetTimer(totalSeconds);
+  }
+
+  stopAlarmBtn.addEventListener('click', stopAlarm);
+
+  // ---- 시간 설정 ----
+  function setDuration(minutes, btn){
+    totalSeconds = minutes * 60;
+    remaining = totalSeconds;
+    document.querySelectorAll('.duration-btn').forEach(b => b.classList.remove('active'));
+    if(btn) btn.classList.add('active');
+    customInputBox.classList.remove('show');
+    customToggleBtn.textContent = '직접입력';
+    updateDisplay();
+  }
+
+  durationRow.addEventListener('click', (e) => {
+    if(isRunning) return; // 진행 중엔 변경 불가
+    const btn = e.target.closest('.duration-btn');
+    if(!btn || btn.id === 'customToggleBtn') return;
+    setDuration(parseInt(btn.dataset.min, 10), btn);
+  });
+
+  // ---- 직접입력 ----
+  customToggleBtn.addEventListener('click', () => {
+    if(isRunning) return;
+    const willShow = !customInputBox.classList.contains('show');
+    customInputBox.classList.toggle('show', willShow);
+    if(willShow){
+      customMinInput.value = '';
+      customMinInput.focus();
+    }
+  });
+
+  function applyCustomDuration(){
+    if(isRunning) return;
+    const val = parseInt(customMinInput.value, 10);
+    if(!val || val < 1 || val > 180){
+      customMinInput.style.borderColor = 'var(--danger)';
+      customMinInput.focus();
+      return;
+    }
+    document.querySelectorAll('.duration-btn').forEach(b => b.classList.remove('active'));
+    customToggleBtn.classList.add('active');
+    customToggleBtn.textContent = `${val}분`;
+    totalSeconds = val * 60;
+    remaining = totalSeconds;
+    customInputBox.classList.remove('show');
+    updateDisplay();
+  }
+
+  customApplyBtn.addEventListener('click', applyCustomDuration);
+  customMinInput.addEventListener('keydown', (e) => {
+    e.stopPropagation(); // 스페이스바 등이 전역 단축키로 새지 않도록
+    if(e.key === 'Enter') applyCustomDuration();
+  });
+  customMinInput.addEventListener('input', () => {
+    customMinInput.style.borderColor = 'var(--accent-dim)';
+  });
+
+  // 기본값 10분 활성화
+  setDuration(10, durationRow.querySelector('[data-min="10"]'));
+
+  // ---- 디스플레이 갱신 ----
+  function updateDisplay(){
+    const m = Math.floor(remaining / 60);
+    const s = remaining % 60;
+    timeDisplay.textContent = `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+
+    const ratio = remaining / totalSeconds;
+    const offset = CIRC * (1 - ratio);
+    ringProgress.style.strokeDashoffset = offset;
+
+    const isWarn = remaining <= 60 && remaining > 0;
+    ringProgress.classList.toggle('warn', isWarn);
+    timeDisplay.classList.toggle('warn', isWarn);
+  }
+
+  // ---- 타이머 동작 ----
+  function tick(){
+    remaining -= 1;
+    if(remaining <= 0){
+      remaining = 0;
+      updateDisplay();
+      clearInterval(timerId);
+      isRunning = false;
+      startAlarm();
+      return;
+    }
+    updateDisplay();
+  }
+
+  function startTimer(){
+    if(isRinging) return;
+    if(audioCtx === null){
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    isRunning = true;
+    isPaused = false;
+    durationRow.querySelectorAll('.duration-btn').forEach(b => b.disabled = true);
+    customToggleBtn.disabled = true;
+    startBtn.classList.add('hide');
+    pauseBtn.classList.remove('hide');
+    pauseBtn.textContent = '일시정지';
+    statusLabel.textContent = '휴식 진행 중';
+    timerId = setInterval(tick, 1000);
+  }
+
+  function pauseTimer(){
+    if(isPaused){
+      // 재개
+      isPaused = false;
+      pauseBtn.textContent = '일시정지';
+      statusLabel.textContent = '휴식 진행 중';
+      timerId = setInterval(tick, 1000);
+    } else {
+      isPaused = true;
+      clearInterval(timerId);
+      pauseBtn.textContent = '계속';
+      statusLabel.textContent = '일시정지됨';
+    }
+  }
+
+  function resetTimer(seconds){
+    clearInterval(timerId);
+    isRunning = false;
+    isPaused = false;
+    remaining = seconds !== undefined ? seconds : totalSeconds;
+    updateDisplay();
+    durationRow.querySelectorAll('.duration-btn').forEach(b => b.disabled = false);
+    customToggleBtn.disabled = false;
+    startBtn.classList.remove('hide');
+    pauseBtn.classList.add('hide');
+    statusLabel.textContent = '시작 버튼을 눌러주세요';
+  }
+
+  startBtn.addEventListener('click', startTimer);
+  pauseBtn.addEventListener('click', pauseTimer);
+  resetBtn.addEventListener('click', () => resetTimer());
+
+  // 스페이스바로 시작/일시정지 (발표자가 클릭 없이 바로 제어)
+  document.addEventListener('keydown', (e) => {
+    if(e.code === 'Space'){
+      e.preventDefault();
+      if(isRinging){ stopAlarm(); return; }
+      if(!isRunning && !isPaused){ startTimer(); }
+      else { pauseTimer(); }
+    }
+    if(e.code === 'KeyR'){ resetTimer(); }
+  });
+
+  updateDisplay();
+</script>
+</body>
+</html>
